@@ -10,8 +10,29 @@ from workout_api.centro_treinamento.models import CentroTreinamentoModel
 
 from workout_api.contrib.dependencies import DatabaseDependency
 from sqlalchemy.future import select
+from fastapi import APIRouter, Query, HTTPException, status, Depends
+from sqlalchemy.exc import IntegrityError
+from fastapi_pagination import Page, paginate, Params
+from .schemas import AtletaOut
+from .models import Atleta as AtletaModel
+from workout_api.configs.database import get_db
 
 router = APIRouter()
+
+@router.get("/", response_model=Page[AtletaOut])
+def listar_atletas(
+    nome: str = Query(None, description="Filtrar por nome"),
+    cpf: str = Query(None, description="Filtrar por CPF"),
+    params: Params = Depends(),
+    db=Depends(get_db)
+):
+    query = db.query(AtletaModel)
+    if nome:
+        query = query.filter(AtletaModel.nome.ilike(f"%{nome}%"))
+    if cpf:
+        query = query.filter(AtletaModel.cpf == cpf)
+    atletas = query.all()
+    return paginate(atletas, params)
 
 @router.post(
     '/', 
